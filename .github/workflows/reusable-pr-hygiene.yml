@@ -1,0 +1,44 @@
+name: Reusable PR Hygiene
+
+on:
+  workflow_call:
+    inputs:
+      require-description:
+        description: Require a non-empty pull request description
+        required: false
+        type: boolean
+        default: true
+      conventional-title:
+        description: Enforce Conventional Commits format on the PR title
+        required: false
+        type: boolean
+        default: false
+
+jobs:
+  pr-hygiene:
+    if: github.event_name == 'pull_request' || github.event_name == 'pull_request_target'
+    runs-on: ubuntu-latest
+    permissions:
+      pull-requests: read
+    steps:
+      - name: Check PR description
+        if: inputs.require-description
+        env:
+          PR_BODY: ${{ github.event.pull_request.body }}
+        run: |
+          trimmed="$(printf '%s' "$PR_BODY" | tr -d '[:space:]')"
+          if [ -z "$trimmed" ]; then
+            echo "::error::Pull request description cannot be empty."
+            exit 1
+          fi
+
+      - name: Check conventional PR title
+        if: inputs.conventional-title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          pattern='^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([a-z0-9._-]+\))?(!)?: .+'
+          if ! printf '%s' "$PR_TITLE" | grep -Eq "$pattern"; then
+            echo "::error::PR title '$PR_TITLE' must follow Conventional Commits (e.g. 'feat: add support for ...')."
+            exit 1
+          fi
